@@ -1,2 +1,1 @@
-# raint
-An app for ma lady
+a painting software i made for my lady
