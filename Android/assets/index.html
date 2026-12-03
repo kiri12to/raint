@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+  <title>Raint</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="project.js"></script>
+  <script defer src="brushes.js"></script>
+  <script defer src="paint.js"></script>
+  <script defer src="animation.js"></script>
+  <script defer src="timeline.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="gallery" class="screen">
+    <header class="gallery-top"><button id="gallery-menu" class="brand quiet" aria-label="Raint menu"><img src="cat.jpg" alt=""><span>raint</span><span id="update-dot" class="status-dot" hidden></span></button>
+      <button id="pair" class="compact quiet" data-icon="sync" aria-label="Phone sync"></button>
+    </header>
+    <section class="gallery-body">
+      <div class="gallery-label"><h1>Gallery</h1><button id="search-toggle" class="compact quiet" data-icon="search" aria-label="Find a painting" aria-expanded="false" aria-controls="search-box"></button></div>
+      <div id="search-box" class="gallery-search-box" hidden>
+        <input id="gallery-search" type="search" aria-label="Find a painting" placeholder="Find a painting" enterkeyhint="search">
+      </div>
+      <div class="gallery-actions"><button id="new" class="accent"><i data-icon="plus"></i> New canvas</button><button id="open" class="compact" aria-label="Open file"><i data-icon="folder"></i></button></div>
+      <div id="cards" class="cards"></div>
+      <div id="empty" class="empty"><i data-icon="layers"></i><h2>No paintings yet</h2></div>
+    </section>
+  </main>
+  <main id="editor" class="screen" hidden>
+    <header class="editor-top">
+      <button id="back" class="compact quiet" data-icon="back" aria-label="Back to gallery"></button>
+      <div class="title"><strong id="doc-name"></strong><small id="doc-status" role="status"></small></div>
+      <button id="undo" class="compact quiet" data-icon="undo" aria-label="Undo"></button>
+      <button id="redo" class="compact quiet" data-icon="redo" aria-label="Redo"></button>
+      <button id="options" class="compact quiet" data-icon="controls" aria-label="Workspace options"></button>
+      <button id="actions" class="compact quiet" data-icon="more" aria-label="Painting actions"></button>
+    </header>
+    <section id="desk"><canvas id="view" aria-label="Painting canvas"></canvas><div class="view-actions"><button id="fit" class="compact" data-icon="fit" aria-label="Fit and reset view"></button><button id="enter-focus" class="compact" data-icon="focus" aria-label="Canvas focus"></button></div>
+      <div id="brush-size-preview" aria-hidden="true" hidden></div>
+      <button id="leave-focus" class="compact quiet" data-icon="focus" aria-label="Exit canvas focus" hidden></button></section>
+    <section class="quick">
+      <label><span>Size <output id="size-label"></output></span><input id="size" type="range" min="1" max="300" value="14"></label>
+      <label><span>Opacity <output id="opacity-label"></output></span><input id="opacity" type="range" min="1" max="100" value="100"></label>
+    </section>
+    <section class="timeline" id="timeline" aria-label="Animation timeline" hidden>
+      <div class="timeline-controls">
+        <button id="play-animation" class="compact" aria-label="Play animation"></button>
+        <button id="onion-skin" aria-pressed="false">Onion skin</button>
+        <button id="timeline-settings" class="quiet" aria-label="Animation settings"></button>
+      </div>
+      <div id="frames" class="frames" aria-label="Frames"></div>
+    </section>
+    <nav class="toolbar" aria-label="Tools">
+      <button id="ink-toggle" aria-label="Switch to eraser"><i id="ink-symbol" data-icon="brush"></i><span id="ink-label">Brush</span></button>
+      <button id="brush" aria-label="Brush library"><i data-icon="strokes"></i>Tips</button>
+      <button id="tools" aria-pressed="false"><i data-icon="tools"></i>Tools</button>
+      <button id="color"><span id="color-swatch"></span>Color</button>
+      <button id="effects" aria-label="Layer effects"><i data-icon="effects"></i>Effects</button>
+      <button id="layers"><i data-icon="layers"></i>Layers</button>
+    </nav>
+  </main>
+  <dialog id="panel"><section class="panel">
+    <header><h2 id="panel-title"></h2><button id="dismiss" class="compact quiet" data-icon="close" aria-label="Close panel"></button></header>
+    <div id="panel-feedback" class="panel-feedback" role="status" hidden></div>
+    <div id="panel-content"></div>
+  </section></dialog>
+  <aside id="toast" role="status" hidden></aside>
+</body>
+</html>

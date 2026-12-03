@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <StartupObject>Raint.Desktop.App</StartupObject>
+    <AssemblyName>Raint</AssemblyName>
+    <Version>0.5.0</Version>
+    <ApplicationIcon>Assets\Raint.ico</ApplicationIcon>
+    <Product>Raint</Product>
+    <Description>A desktop painting studio</Description>
+    <RaintDistributionConfig Condition="'$(RaintDistributionConfig)' == ''">../Distribution/raint-distribution.json</RaintDistributionConfig>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Core/Raint.Core.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="QrCodeGenerator">
+      <HintPath>Dependencies/QrCodeGenerator.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup><Resource Include="Assets/Cat.jpg;Assets/Welcome.png;Assets/Raint.ico" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets/DancingScript-Regular.ttf" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="$(RaintDistributionConfig)" LogicalName="Raint.Distribution.json" /></ItemGroup>
+</Project>
