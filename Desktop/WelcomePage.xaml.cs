@@ -9,6 +9,7 @@ namespace Raint.Desktop;
 
 public partial class WelcomePage : UserControl
 {
+    internal const string SignatureFontFamily = "Symphonie Calligraphy DEMO";
     public event Action? NewRequested;
     public event Action? NewAnimationRequested;
     public event Action? OpenRequested;
@@ -21,9 +22,9 @@ public partial class WelcomePage : UserControl
     public WelcomePage()
     {
         InitializeComponent();
-        var priestacy = Fonts.SystemFontFamilies.FirstOrDefault(IsPriestacy) ??
+        var signatureFont = Fonts.SystemFontFamilies.FirstOrDefault(IsSignatureFont) ??
             FindSignatureFont(Path.Combine(Preferences.DirectoryPath, "Fonts"));
-        if (priestacy != null) WelcomeSignature.FontFamily = priestacy;
+        if (signatureFont != null) WelcomeSignature.FontFamily = signatureFont;
         string personalArtwork = Path.Combine(Preferences.DirectoryPath, "Welcome.png");
         try
         {
@@ -44,14 +45,14 @@ public partial class WelcomePage : UserControl
         PhoneButton.Click += (_, _) => PhoneRequested?.Invoke();
     }
 
-    private static bool IsPriestacy(FontFamily font) => font.FamilyNames.Values.Any(name =>
-        name.Equals("Priestacy", StringComparison.OrdinalIgnoreCase));
+    private static bool IsSignatureFont(FontFamily font) => font.FamilyNames.Values.Any(name =>
+        name.Equals(SignatureFontFamily, StringComparison.OrdinalIgnoreCase));
 
     internal static FontFamily? FindSignatureFont(string directory)
     {
-        string path = Path.Combine(directory, "Priestacy.otf");
+        string path = Path.Combine(directory, "SymphonieCalligraphyDEMO-Regular.otf");
         if (!File.Exists(path)) return null;
-        try { return Fonts.GetFontFamilies(path).FirstOrDefault(IsPriestacy); }
+        try { return Fonts.GetFontFamilies(path).FirstOrDefault(IsSignatureFont); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         { return null; }
     }

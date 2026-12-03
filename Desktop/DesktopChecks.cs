@@ -388,7 +388,7 @@ internal static class DesktopChecks
             Expect(signature.IsVisible && signature.Text == "From your biggest fan" && signature.FontSize == 24 &&
                 signature.Foreground is SolidColorBrush { Color: var signatureColor } && signatureColor == Colors.White &&
                 signature.FontFamily.GetTypefaces().Any(face => face.TryGetGlyphTypeface(out var glyphs) &&
-                    glyphs.FamilyNames.Values.Any(name => name is "Dancing Script" or "Priestacy")),
+                    glyphs.FamilyNames.Values.Any(name => name is "Dancing Script" or WelcomePage.SignatureFontFamily)),
                 "Welcome uses the handwritten signature in white at a smaller readable size");
             Expect(window.Welcome.SyncedItems.Children.Count == 1 && window.Welcome.PhoneButton.IsVisible,
                 "Welcome exposes the phone pairing button and the received painting");
