@@ -21,6 +21,9 @@ public partial class WelcomePage : UserControl
     public WelcomePage()
     {
         InitializeComponent();
+        var priestacy = Fonts.SystemFontFamilies.FirstOrDefault(IsPriestacy) ??
+            FindSignatureFont(Path.Combine(Preferences.DirectoryPath, "Fonts"));
+        if (priestacy != null) WelcomeSignature.FontFamily = priestacy;
         string personalArtwork = Path.Combine(Preferences.DirectoryPath, "Welcome.png");
         try
         {
@@ -39,6 +42,18 @@ public partial class WelcomePage : UserControl
         OpenButton.Click += (_, _) => OpenRequested?.Invoke();
         ResumeButton.Click += (_, _) => ResumeRequested?.Invoke();
         PhoneButton.Click += (_, _) => PhoneRequested?.Invoke();
+    }
+
+    private static bool IsPriestacy(FontFamily font) => font.FamilyNames.Values.Any(name =>
+        name.Equals("Priestacy", StringComparison.OrdinalIgnoreCase));
+
+    internal static FontFamily? FindSignatureFont(string directory)
+    {
+        string path = Path.Combine(directory, "Priestacy.otf");
+        if (!File.Exists(path)) return null;
+        try { return Fonts.GetFontFamilies(path).FirstOrDefault(IsPriestacy); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return null; }
     }
 
     internal void Present(IEnumerable<string> recent, bool canResume)

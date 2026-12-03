@@ -247,9 +247,27 @@ internal static class DesktopChecks
                 motion.Animation.Current.Exposure == 3 && motion.Animation.Current.Document.Pixel(73, 21) == 0xff245dd8,
                 "Editable animation round trip preserves frames, pixels, timing and current frame");
             AnimationExport.ExportApng(motion.Animation, Path.Combine(directory, "motion.png"), paper: false);
-            AnimationExport.ExportSequence(motion.Animation, Path.Combine(directory, "frames.zip"), paper: false);
-            Expect(File.Exists(Path.Combine(directory, "motion.png")) && File.Exists(Path.Combine(directory, "frames.zip")),
-                "Animation exports render an APNG and a PNG sequence");
+            string sequencePath = AnimationExport.ExportSequence(motion.Animation, directory, motion.Title, paper: false);
+            string repeatedPath = AnimationExport.ExportSequence(motion.Animation, directory, motion.Title, paper: false);
+            var frameFiles = Directory.GetFiles(sequencePath, "*.png").Order().ToArray();
+            Expect(Path.GetFileName(sequencePath) == motion.Title && Path.GetFileName(repeatedPath) == "Motion (2)" &&
+                frameFiles.Length == motion.Animation.Frames.Count && File.Exists(Path.Combine(sequencePath, "timing.json")),
+                "PNG sequence makes a project folder with an image per frame and keeps existing exports safe");
+            var pngFirst = Codec.Decode(Codec.OpenBitmap(frameFiles[0]));
+            var pngSecond = Codec.Decode(Codec.OpenBitmap(frameFiles[1]));
+            Expect(pngFirst.Width == 120 && pngFirst.Height == 72 && pngFirst.Pixels[21 * pngFirst.Width + 73] == 0 &&
+                pngSecond.Pixels[21 * pngSecond.Width + 73] == 0xff245dd8,
+                "PNG sequence preserves full dimensions, transparent pixels and distinct artwork in every frame");
+            string gifPath = Path.Combine(directory, "motion.gif");
+            GifAnimationExport.Write(motion.Animation, gifPath, paper: false);
+            using (var stream = File.OpenRead(gifPath))
+            {
+                var gif = new GifBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                Expect(gif.Frames.Count == motion.Animation.Frames.Count && gif.Frames[0].PixelWidth == motion.Animation.Current.Document.Width &&
+                    gif.Frames[0].Metadata is BitmapMetadata firstTiming && firstTiming.GetQuery("/grctlext/Delay") is ushort firstDelay && firstDelay == 10 &&
+                    gif.Frames[1].Metadata is BitmapMetadata timing && timing.GetQuery("/grctlext/Delay") is ushort delay && delay == 30,
+                    "GIF export is playable and encodes every animation frame with a delay");
+            }
 
             var selectDoc = new Document(260, 160, 0);
             selectDoc.FillRegion(0xffee4422, new Selection(SelectionKind.Rectangle, 115, 25, 145, 45));
@@ -370,8 +388,8 @@ internal static class DesktopChecks
             Expect(signature.IsVisible && signature.Text == "From your biggest fan" && signature.FontSize == 24 &&
                 signature.Foreground is SolidColorBrush { Color: var signatureColor } && signatureColor == Colors.White &&
                 signature.FontFamily.GetTypefaces().Any(face => face.TryGetGlyphTypeface(out var glyphs) &&
-                    glyphs.FamilyNames.Values.Any(name => name.Contains("Dancing Script"))),
-                "Welcome uses the bundled handwritten signature in white at a smaller readable size");
+                    glyphs.FamilyNames.Values.Any(name => name is "Dancing Script" or "Priestacy")),
+                "Welcome uses the handwritten signature in white at a smaller readable size");
             Expect(window.Welcome.SyncedItems.Children.Count == 1 && window.Welcome.PhoneButton.IsVisible,
                 "Welcome exposes the phone pairing button and the received painting");
             var sharedProject = (Button)window.Welcome.SyncedItems.Children[0];

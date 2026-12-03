@@ -48,21 +48,42 @@ public static class AnimationExport
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
-    public static void ExportSequence(AnimationProject animation, string path, bool paper)
+    public static string ExportSequence(AnimationProject animation, string directory, string name, bool paper)
     {
-        ProjectFile.WriteAtomically(path, zip =>
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException("The animation needs a valid folder name.", nameof(name));
+        string parent = Path.GetFullPath(directory);
+        string temporary = Path.Combine(parent, $".raint-frames-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(temporary);
+        try
         {
             for (int i = 0; i < animation.Frames.Count; i++)
             {
-                using var output = zip.CreateEntry($"frame-{i + 1:D4}.png", CompressionLevel.NoCompression).Open();
+                using var output = File.Open(Path.Combine(temporary, $"frame-{i + 1:D4}.png"), FileMode.CreateNew);
                 var doc = animation.Frames[i].Document;
                 Header(output, doc);
                 Data(doc, paper, (buffer, length) => Chunk(output, "IDAT"u8, buffer.AsSpan(4, length)));
                 Chunk(output, "IEND"u8, ReadOnlySpan<byte>.Empty);
             }
-            using var info = zip.CreateEntry("timing.json", CompressionLevel.Fastest).Open();
-            JsonSerializer.Serialize(info, new { fps = animation.Fps, loop = animation.Loop, exposures = animation.Frames.Select(f => f.Exposure) });
-        });
+            using (var info = File.Open(Path.Combine(temporary, "timing.json"), FileMode.CreateNew))
+                JsonSerializer.Serialize(info, new { fps = animation.Fps, loop = animation.Loop, exposures = animation.Frames.Select(f => f.Exposure) });
+
+            for (int suffix = 1; ; suffix++)
+            {
+                string destination = Path.Combine(parent, suffix == 1 ? name : $"{name} ({suffix})");
+                if (Directory.Exists(destination) || File.Exists(destination)) continue;
+                try { Directory.Move(temporary, destination); return destination; }
+                catch (IOException) when (Directory.Exists(destination) || File.Exists(destination)) { }
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(temporary))
+            {
+                foreach (string file in Directory.EnumerateFiles(temporary)) File.Delete(file);
+                Directory.Delete(temporary);
+            }
+        }
     }
 
     private static void Header(Stream output, Document doc)

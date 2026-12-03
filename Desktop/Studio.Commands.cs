@@ -48,12 +48,14 @@ public partial class Studio
         phone.Items.Add(Item("Start sync and copy pairing code", StartPhoneSync));
         phone.Items.Add(Item("Add current project to phone gallery…", ShareWithPhone));
         phone.Items.Add(Item("Open synced project…", OpenPhoneGallery));
-        AddMenu("_File", Item("_New canvas…", NewCanvas, "Ctrl+N"), Item("_Open…", Open, "Ctrl+O"), recentMenu, new Separator(),
+        var exportAnimation = Item("Export _animation…", ExportAnimation);
+        var file = AddMenu("_File", Item("_New canvas…", NewCanvas, "Ctrl+N"), Item("_Open…", Open, "Ctrl+O"), recentMenu, new Separator(),
             Item("_Save", () => Save(), "Ctrl+S"), Item("Save _as…", () => Save(true), "Ctrl+Shift+S"),
             phone,
             Item("_Import image as layer…", ImportLayer), Item("_Reference image…", Reference),
-            Item("_Export image…", ExportImage, "Ctrl+Shift+E"), Item("Export layered PSD…", ExportPsd), Item("Export OpenRaster…", ExportOra), new Separator(),
+            Item("_Export image…", ExportImage, "Ctrl+Shift+E"), exportAnimation, Item("Export layered PSD…", ExportPsd), Item("Export OpenRaster…", ExportOra), new Separator(),
             Item("_Close canvas", () => { if (page != null) ClosePage(page); }, "Ctrl+W"), Item("_Welcome", ShowWelcome, "Ctrl+Home"), Item("E_xit", Close));
+        file.SubmenuOpened += (_, args) => { if (ReferenceEquals(args.Source, file)) exportAnimation.IsEnabled = page?.Animation != null; };
         var undo = Item("_Undo", Undo, "Ctrl+Z");
         var redo = Item("_Redo", Redo, "Ctrl+Y");
         var edit = AddMenu("_Edit", undo, redo, new Separator(),
@@ -128,8 +130,7 @@ public partial class Studio
                 redoFrames.IsEnabled = page.Animation.CanRedo;
                 animate.Items.Add(redoFrames);
                 animate.Items.Add(new Separator());
-                animate.Items.Add(Item("Export animated _PNG…", () => ExportAnimation(false)));
-                animate.Items.Add(Item("Export PNG _frame sequence…", () => ExportAnimation(true)));
+                animate.Items.Add(Item("_Export animation…", ExportAnimation));
             }
         };
         AddMenu("_Help", Item("_Keyboard shortcuts", Shortcuts), Item("Check for _updates…", CheckUpdatesFromMenu));

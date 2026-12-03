@@ -308,31 +308,46 @@ public partial class Studio
         }
     }
 
-    private async void ExportAnimation(bool sequence)
+    private async void ExportAnimation()
     {
         if (!CanCommand() || page?.Animation is not { } animation) return;
-        var form = new Form(this, sequence ? "Export PNG frames" : "Export animated PNG");
+        var form = new Form(this, "Export animation");
+        var format = form.Choice("Format", new[] { "Animated GIF", "PNG frame sequence" }, "Animated GIF");
         var include = form.Check("Include paper", true);
+        form.Note("GIF uses a solid background. PNG frames preserve full color and transparency.");
         if (!form.Run(() => { })) return;
-        var dialog = new SaveFileDialog
+        bool sequence = format.SelectedIndex == 1;
+        string name = SafeName(page!.Name).TrimEnd(' ', '.');
+        if (name.Length == 0) name = "Untitled";
+        if (System.Text.RegularExpressions.Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)) name = "_" + name;
+        string location;
+        if (sequence)
         {
-            Filter = sequence ? "PNG frame sequence (ZIP)|*.zip" : "Animated PNG|*.png",
-            DefaultExt = sequence ? ".zip" : ".png", AddExtension = true, FileName = SafeName(page!.Name)
-        };
-        if (dialog.ShowDialog(this) != true) return;
+            var dialog = new OpenFolderDialog { Title = "Choose where to create the project’s PNG folder" };
+            if (dialog.ShowDialog(this) != true) return;
+            location = dialog.FolderName;
+        }
+        else
+        {
+            var dialog = new SaveFileDialog { Filter = "Animated GIF|*.gif", DefaultExt = ".gif", AddExtension = true, FileName = name };
+            if (dialog.ShowDialog(this) != true) return;
+            location = dialog.FileName;
+        }
         var snapshot = animation.Snapshot();
         bool paper = include.IsChecked == true;
         applyingFilter = true;
         EditorChrome.IsEnabled = false;
         try
         {
-            Report("Exporting…");
-            await Task.Run(() =>
+            Report("Exporting animation…");
+            string exported = await Task.Run(() =>
             {
-                if (sequence) AnimationExport.ExportSequence(snapshot, dialog.FileName, paper);
-                else AnimationExport.ExportApng(snapshot, dialog.FileName, paper);
+                if (sequence) return AnimationExport.ExportSequence(snapshot, location, name, paper);
+                GifAnimationExport.Write(snapshot, location, paper);
+                return location;
             });
-            Report("Exported " + System.IO.Path.GetFileName(dialog.FileName));
+            Report($"Exported {snapshot.Frames.Count} frame(s) to {Path.GetFileName(exported)}");
         }
         catch (Exception ex) { Problem("Could not export animation", ex); }
         finally
