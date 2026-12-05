@@ -221,8 +221,8 @@ public partial class Studio
     {
         if (!CanCommand() || page?.Animation is not { } animation) return;
         var form = new Form(this, "Animation timing");
-        var fps = form.Text("Frames per second", animation.Fps.ToString());
-        var exposure = form.Text("Frame exposure", animation.Current.Exposure.ToString());
+        var fps = form.Numeric("Frames per second", animation.Fps.ToString(), 1, 60);
+        var exposure = form.Numeric("Frame exposure", animation.Current.Exposure.ToString(), 1, AnimationProject.ExposureLimit);
         var loop = form.Check("Loop playback", animation.Loop);
         form.Run(() =>
         {
@@ -248,9 +248,9 @@ public partial class Studio
         if (!CanCommand() || page?.Animation == null) return;
         var form = new Form(this, "Onion skin");
         var enabled = form.Check("Show onion skin", preferences.OnionEnabled);
-        var previous = form.Text("Previous frames", preferences.OnionPrevious.ToString());
-        var next = form.Text("Next frames", preferences.OnionNext.ToString());
-        var opacity = form.Text("Opacity (%)", preferences.OnionOpacity.ToString());
+        var previous = form.Numeric("Previous frames", preferences.OnionPrevious.ToString(), 0, 3);
+        var next = form.Numeric("Next frames", preferences.OnionNext.ToString(), 0, 3);
+        var opacity = form.Numeric("Opacity (%)", preferences.OnionOpacity.ToString(), 5, 80);
         form.Run(() =>
         {
             int p = Form.Integer(previous, 0, 3), n = Form.Integer(next, 0, 3), alpha = Form.Integer(opacity, 5, 80);

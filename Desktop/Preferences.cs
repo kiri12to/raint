@@ -11,7 +11,6 @@ internal sealed class Preferences
     public double PressureCurve { get; set; } = .8;
     public bool InvertZoom { get; set; }
     public bool SampleMerged { get; set; } = true;
-    public bool PixelGrid { get; set; }
     public bool OnionEnabled { get; set; } = true;
     public int OnionPrevious { get; set; } = 1;
     public int OnionNext { get; set; } = 1;

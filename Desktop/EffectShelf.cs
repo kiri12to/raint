@@ -196,6 +196,9 @@ internal sealed class EffectShelf : Window
                 var number = new TextBlock { Text = param.Value.ToString("0.##"), Foreground = Get("Muted"), Width = 42,
                     VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right };
                 var row = MakeRow(param.Name, slider, number);
+                NumberDrag.Range Range() => new(param.Min, param.Max, param.Step);
+                NumberDrag.Attach(number, Range, () => slider.Value, v => slider.Value = v);
+                NumberDrag.Attach((FrameworkElement)row.Children[0], Range, () => slider.Value, v => slider.Value = v);
                 values.Add(slider);
                 controls.Children.Add(row);
                 slider.ValueChanged += (_, _) =>

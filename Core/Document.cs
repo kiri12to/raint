@@ -39,6 +39,7 @@ public sealed partial class Document
     private State state;
     private State? saved;
     private State? before;
+    private State? opacityBefore;
     private HashSet<TileKey> owned = new();
     private HashSet<TileKey> dirty = new();
     private long undoCost;
@@ -60,7 +61,7 @@ public sealed partial class Document
         saved.Paper != Paper || saved.Dpi != Dpi || !ReferenceEquals(saved.Layers, state.Layers);
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
-    public bool InEdit => before != null;
+    public bool InEdit => before != null || opacityBefore != null;
     public bool CanPaint => !Active.IsGroup && (EditMask || Active.Text == null) && Active.Visible && !Active.Locked &&
         ParentsOf(Active).All(l => l.Visible && !l.Locked);
     public Selection? Selection { get; set; }
@@ -134,6 +135,36 @@ public sealed partial class Document
     public void SetAlphaLock(bool value) { if (Active.AlphaLock != value) ChangeLayer(l => l.AlphaLock = value); }
     public void SetClip(bool value) { if (Active.Clip != value) ChangeLayer(l => l.Clip = value); }
     public void SetOpacity(byte value) { if (Active.Opacity != value) ChangeLayer(l => l.Opacity = value); }
+    public bool BeginOpacityEdit()
+    {
+        if (InEdit) return false;
+        opacityBefore = state with { Active = ActiveId };
+        return true;
+    }
+
+    public void PreviewOpacity(byte value)
+    {
+        if (opacityBefore is not { } initial) return;
+        int index = Array.FindIndex(state.Layers, layer => layer.Id == initial.Active);
+        if (state.Layers[index].Opacity == value) return;
+        var layers = (Layer[])state.Layers.Clone();
+        layers[index] = layers[index].Copy();
+        layers[index].Opacity = value;
+        state = state with { Layers = layers };
+        surroundings.Clear();
+        canPrepareTopLayer = null;
+        Invalidate(null);
+    }
+
+    public void CommitOpacityEdit()
+    {
+        if (opacityBefore is not { } initial) return;
+        opacityBefore = null;
+        int index = Array.FindIndex(state.Layers, layer => layer.Id == initial.Active);
+        if (state.Layers[index].Opacity == initial.Layers[index].Opacity) state = initial with { Active = ActiveId };
+        else Push(initial, state with { Active = ActiveId }, null, 0);
+        StructureChanged?.Invoke();
+    }
     public void SetDpi(int dpi)
     {
         if (dpi is >= 1 and <= 1200 && dpi != Dpi) Set(state with { Dpi = dpi, Active = ActiveId });

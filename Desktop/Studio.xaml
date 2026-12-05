@@ -300,13 +300,13 @@
                 <TextBlock x:Name="CurrentTool" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" DockPanel.Dock="Left" MinWidth="56" Margin="12,0,4,0"/>
                 <Border DockPanel.Dock="Left" Background="{StaticResource Edge}" Width="1" Margin="4,3,0,3"/>
                 <StackPanel x:Name="BrushOptions" Orientation="Horizontal" DockPanel.Dock="Left">
-                    <TextBlock Text="Size" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SizeBox" Width="48" ToolTip="Brush diameter in pixels ([ or ])"/>
-                    <TextBlock Text="Opacity" Style="{StaticResource FieldLabel}"/><TextBox x:Name="OpacityBox" Width="45" ToolTip="Brush opacity from 1 to 100"/>
-                    <TextBlock Text="Stabilizer" Style="{StaticResource FieldLabel}"/><TextBox x:Name="StabilizerBox" Width="38" ToolTip="Stroke smoothing from 0 to 100"/>
+                    <TextBlock x:Name="SizeLabel" Text="Size" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SizeBox" Width="48" ToolTip="Brush diameter in pixels ([ or ])"/>
+                    <TextBlock x:Name="OpacityLabel" Text="Opacity" Style="{StaticResource FieldLabel}"/><TextBox x:Name="OpacityBox" Width="45" ToolTip="Brush opacity from 1 to 100"/>
+                    <TextBlock x:Name="StabilizerLabel" Text="Stabilizer" Style="{StaticResource FieldLabel}"/><TextBox x:Name="StabilizerBox" Width="38" ToolTip="Stroke smoothing from 0 to 100"/>
                     <Button x:Name="BrushEdit" Content="Brush settings…" Margin="10,0,0,0"/>
                 </StackPanel>
                 <StackPanel x:Name="FillOptions" Orientation="Horizontal" DockPanel.Dock="Left">
-                    <TextBlock Text="Tolerance" Style="{StaticResource FieldLabel}"/><TextBox x:Name="ToleranceBox" Text="20" Width="44" ToolTip="Color match tolerance from 0 to 255"/>
+                    <TextBlock x:Name="ToleranceLabel" Text="Tolerance" Style="{StaticResource FieldLabel}"/><TextBox x:Name="ToleranceBox" Text="20" Width="44" ToolTip="Color match tolerance from 0 to 255"/>
                     <CheckBox x:Name="MergedCheck" Content="Sample all layers" Margin="10,0,0,0"/>
                 </StackPanel>
                 <TextBlock x:Name="ToolHint" Style="{StaticResource FieldLabel}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"/>
@@ -377,7 +377,7 @@
                         </Grid>
                         <DockPanel DockPanel.Dock="Top" Margin="9,3,9,5">
                             <TextBox x:Name="LayerOpacity" Width="45" DockPanel.Dock="Right" ToolTip="Layer opacity from 0 to 100"/>
-                            <TextBlock Text="Opacity" DockPanel.Dock="Right" Style="{StaticResource FieldLabel}" Margin="7,0,5,0"/>
+                            <TextBlock x:Name="LayerOpacityLabel" Text="Opacity" DockPanel.Dock="Right" Style="{StaticResource FieldLabel}" Margin="7,0,5,0"/>
                             <ComboBox x:Name="LayerBlend" ToolTip="Layer blend mode"/>
                         </DockPanel>
                         <ListBox x:Name="LayerList" Margin="7,0,7,5"/>

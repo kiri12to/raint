@@ -11,7 +11,8 @@ public enum Tool { Brush, Eraser, Smudge, Rectangle, Ellipse, Lasso, Move, Fill,
 public sealed partial class CanvasView : FrameworkElement
 {
     private readonly Dictionary<TileKey, BitmapSource> bitmaps = new();
-    private readonly Brush checker;
+    private readonly DrawingGroup artworkTiles = new();
+    private readonly Brush transparencyBackdrop = Solid("#D4D3D8");
     private readonly Brush desk = Solid("#202329");
     private readonly Pen canvasEdge = new(Solid("#40444D"), 1);
     private Document? document;
@@ -30,6 +31,7 @@ public sealed partial class CanvasView : FrameworkElement
     private bool painting;
     private bool dragging;
     private bool panning;
+    private bool previewingBrushSize;
     private bool penStroke;
     private bool temporaryEraser;
     private bool space;
@@ -56,7 +58,6 @@ public sealed partial class CanvasView : FrameworkElement
     public bool SampleMerged { get; set; } = true;
     public bool Symmetry { get; set; }
     public bool MirrorView { get; private set; }
-    public bool PixelGrid { get; set; }
     public double Zoom { get; private set; } = 1;
     public event Action? ViewChanged;
     public event Action<Point>? PositionChanged;
@@ -85,6 +86,7 @@ public sealed partial class CanvasView : FrameworkElement
         document = value;
         if (document != null) document.PixelsChanged += Changed;
         bitmaps.Clear();
+        artworkTiles.Children.Clear();
         UpdateSize();
         if (!preserveView)
         {
@@ -101,20 +103,9 @@ public sealed partial class CanvasView : FrameworkElement
         ClipToBounds = true;
         SnapsToDevicePixels = true;
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
-        var tile = new DrawingGroup();
-        using (var drawing = tile.Open())
-        {
-            drawing.DrawRectangle(Solid("#D4D3D8"), null, new Rect(0, 0, 20, 20));
-            var dark = Solid("#B3B1BA");
-            drawing.DrawRectangle(dark, null, new Rect(10, 0, 10, 10));
-            drawing.DrawRectangle(dark, null, new Rect(0, 10, 10, 10));
-        }
-        checker = new DrawingBrush(tile)
-        {
-            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 20, 20),
-            ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill
-        };
-        checker.Freeze();
+        // Tile edges meet exactly. Antialiasing each rectangle separately exposes the paper between them.
+        RenderOptions.SetEdgeMode(artworkTiles, EdgeMode.Aliased);
+        RenderOptions.SetBitmapScalingMode(artworkTiles, BitmapScalingMode.Linear);
         SizeChanged += (_, _) =>
         {
             if (pan == default || eFirstLayout) { Fit(); eFirstLayout = false; }
@@ -215,6 +206,12 @@ public sealed partial class CanvasView : FrameworkElement
     public void RotateView(double degrees) { viewRotation = (viewRotation + degrees) % 360; InvalidateVisual(); }
     public void ResetView() { MirrorView = false; viewRotation = 0; Fit(); }
 
+    internal void PreviewBrushSize(bool enabled)
+    {
+        previewingBrushSize = enabled;
+        InvalidateVisual();
+    }
+
     protected override void OnRender(DrawingContext drawing)
     {
         drawing.DrawRectangle(desk, null, new Rect(RenderSize));
@@ -229,28 +226,26 @@ public sealed partial class CanvasView : FrameworkElement
         drawing.PushTransform(new MatrixTransform(matrix));
         drawing.DrawRectangle(null, new Pen(canvasEdge.Brush, 1 / Zoom), canvas);
         drawing.PushClip(new RectangleGeometry(canvas));
-        if (doc.Paper == 0) drawing.DrawRectangle(checker, null, canvas);
+        if (doc.Paper == 0) drawing.DrawRectangle(transparencyBackdrop, null, canvas);
         else drawing.DrawRectangle(new SolidColorBrush(Codec.Color(doc.Paper)), null, canvas);
 
-        DrawOnions(drawing, bounds);
         if (!bounds.IsEmpty)
         {
-            int x0 = Math.Max(0, (int)bounds.Left / TileKey.Edge), y0 = Math.Max(0, (int)bounds.Top / TileKey.Edge);
-            int x1 = Math.Min((doc.Width - 1) / TileKey.Edge, (int)bounds.Right / TileKey.Edge);
-            int y1 = Math.Min((doc.Height - 1) / TileKey.Edge, (int)bounds.Bottom / TileKey.Edge);
-            for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++)
+            using (var tiles = artworkTiles.Open())
             {
-                var key = new TileKey(x, y);
-                var bitmap = DisplayTile(doc, key);
-                if (bitmap != null) drawing.DrawImage(bitmap, new Rect(key.Left, key.Top, TileKey.Edge, TileKey.Edge));
+                DrawOnions(tiles, bounds);
+                int x0 = Math.Max(0, (int)bounds.Left / TileKey.Edge), y0 = Math.Max(0, (int)bounds.Top / TileKey.Edge);
+                int x1 = Math.Min((doc.Width - 1) / TileKey.Edge, (int)bounds.Right / TileKey.Edge);
+                int y1 = Math.Min((doc.Height - 1) / TileKey.Edge, (int)bounds.Bottom / TileKey.Edge);
+                for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var key = new TileKey(x, y);
+                    var bitmap = DisplayTile(doc, key);
+                    if (bitmap != null) tiles.DrawImage(bitmap, new Rect(key.Left, key.Top, TileKey.Edge, TileKey.Edge));
+                }
             }
-            if (PixelGrid && Zoom >= 8)
-            {
-                var grid = new Pen(Solid("#35525665"), .7 / Zoom);
-                for (int x = (int)bounds.Left; x < bounds.Right; x++) drawing.DrawLine(grid, new(x, bounds.Top), new(x, bounds.Bottom));
-                for (int y = (int)bounds.Top; y < bounds.Bottom; y++) drawing.DrawLine(grid, new(bounds.Left, y), new(bounds.Right, y));
-            }
+            drawing.DrawDrawing(artworkTiles);
         }
 
         if (!Playing)
@@ -264,11 +259,12 @@ public sealed partial class CanvasView : FrameworkElement
         drawing.Pop();
         if (!Playing) DrawTransform(drawing, doc);
         drawing.Pop();
-        if (!Playing && IsMouseOver && !panning && !dragging && HasBrushCursor(Tool))
+        if (!Playing && (previewingBrushSize || IsMouseOver && !panning && !dragging && HasBrushCursor(Tool)))
         {
+            var center = previewingBrushSize ? new Point(ActualWidth / 2, ActualHeight / 2) : pointer;
             double r = Math.Max(3, (Tool == Tool.Liquify ? Math.Min(440, Size) : Size) * Zoom / 2);
-            drawing.DrawEllipse(null, new Pen(System.Windows.Media.Brushes.Black, 2), pointer, r, r);
-            drawing.DrawEllipse(null, new Pen(System.Windows.Media.Brushes.White, .75), pointer, r, r);
+            drawing.DrawEllipse(null, new Pen(System.Windows.Media.Brushes.Black, 2), center, r, r);
+            drawing.DrawEllipse(null, new Pen(System.Windows.Media.Brushes.White, .75), center, r, r);
         }
     }
 

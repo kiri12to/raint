@@ -126,6 +126,8 @@ public partial class Studio : Window
         NewTab.Click += (_, _) => NewCanvas();
         FitButton.Click += (_, _) => Surface.Fit();
         ZoomButton.Click += (_, _) => Surface.SetZoom(1);
+        NumberDrag.Attach(ZoomButton, () => new(Math.Log(.025) / .018, Math.Log(32) / .018),
+            () => Math.Log(Surface.Zoom) / .018, value => Surface.SetZoom(Math.Exp(.018 * value)), () => Surface.SetZoom(1));
         BrushEdit.Click += (_, _) => EditBrush();
         ManageBrush.Click += (_, _) => ShowBrushMenu();
         ColorDetails.Click += (_, _) => EditColor();
@@ -145,13 +147,27 @@ public partial class Studio : Window
             PickBrush(p);
         };
 
-        BindNumber(SizeBox, () => (int)Surface.Size, 1, 600, v => { Surface.Size = v; Surface.InvalidateVisual(); });
-        BindNumber(OpacityBox, () => (int)(Surface.StrokeOpacity * 100 + .5), 1, 100, v => Surface.StrokeOpacity = v / 100.0);
-        BindNumber(StabilizerBox, () => Surface.Preset.Stabilizer < 0 ? Surface.Stabilizer : Surface.Preset.Stabilizer,
+        BindNumber(SizeBox, SizeLabel, () => (int)Surface.Size, 1, 600, v => { Surface.Size = v; Surface.InvalidateVisual(); },
+            start: () => { Surface.PreviewBrushSize(true); return true; }, finish: () => Surface.PreviewBrushSize(false));
+        BindNumber(OpacityBox, OpacityLabel, () => (int)(Surface.StrokeOpacity * 100 + .5), 1, 100, v => Surface.StrokeOpacity = v / 100.0);
+        BindNumber(StabilizerBox, StabilizerLabel, () => Surface.Preset.Stabilizer < 0 ? Surface.Stabilizer : Surface.Preset.Stabilizer,
             0, 100, v => Surface.Stabilizer = v);
-        BindNumber(ToleranceBox, () => Surface.FillTolerance, 0, 255, v => Surface.FillTolerance = v);
-        BindNumber(LayerOpacity, () => page == null ? 100 : (int)(Doc.Active.Opacity * 100 / 255.0 + .5), 0, 100,
-            v => { if (page != null) Doc.SetOpacity((byte)(v * 255 / 100.0 + .5)); });
+        BindNumber(ToleranceBox, ToleranceLabel, () => Surface.FillTolerance, 0, 255, v => Surface.FillTolerance = v);
+        Document? adjustedLayer = null;
+        byte originalLayerOpacity = 255;
+        static byte OpacityByte(int percent) => (byte)(percent * 255 / 100.0 + .5);
+        static int OpacityPercent(byte opacity) => (int)(opacity * 100 / 255.0 + .5);
+        BindNumber(LayerOpacity, LayerOpacityLabel, () => page == null ? 100 : OpacityPercent(Doc.Active.Opacity), 0, 100,
+            v => { if (CanCommand()) Doc.SetOpacity(OpacityByte(v)); },
+            start: () =>
+            {
+                if (!CanCommand() || !Doc.BeginOpacityEdit()) return false;
+                adjustedLayer = Doc;
+                originalLayerOpacity = Doc.Active.Opacity;
+                return true;
+            },
+            preview: v => adjustedLayer?.PreviewOpacity(v == OpacityPercent(originalLayerOpacity) ? originalLayerOpacity : OpacityByte(v)),
+            finish: () => { adjustedLayer?.CommitOpacityEdit(); adjustedLayer = null; });
         MergedCheck.Click += (_, _) => { Surface.SampleMerged = MergedCheck.IsChecked == true; preferences.SampleMerged = Surface.SampleMerged; };
         BindField(HexBox, () =>
         {
@@ -196,11 +212,24 @@ public partial class Studio : Window
     private void FocusCanvas() { if (EditorChrome.Visibility == Visibility.Visible) Surface.Focus(); }
     private void Report(string text) => Status.Text = text;
 
-    private void BindNumber(TextBox box, Func<int> get, int min, int max, Action<int> save) => BindField(box, () =>
+    private void BindNumber(TextBox box, FrameworkElement label, Func<int> get, int min, int max, Action<int> save,
+        Func<bool>? start = null, Action? finish = null, Action<int>? preview = null)
     {
-        if (!syncing && int.TryParse(box.Text, out int value) && value >= min && value <= max && value != get()) save(value);
-        box.Text = get().ToString(CultureInfo.InvariantCulture);
-    });
+        BindField(box, () =>
+        {
+            if (!syncing && int.TryParse(box.Text, out int value) && value >= min && value <= max && value != get()) save(value);
+            box.Text = get().ToString(CultureInfo.InvariantCulture);
+        });
+        bool Begin() => box.IsEnabled && (start?.Invoke() ?? true);
+        void Change(double value)
+        {
+            (preview ?? save)((int)value);
+            box.Text = get().ToString(CultureInfo.InvariantCulture);
+        }
+        void Edit() { if (box.IsEnabled) { box.Focus(); box.SelectAll(); } }
+        NumberDrag.Attach(box, () => new(min, max), () => get(), Change, Edit, Begin, finish);
+        NumberDrag.Attach(label, () => new(min, max), () => get(), Change, Edit, Begin, finish);
+    }
 
     private void BindField(TextBox box, Action commit)
     {
@@ -220,7 +249,6 @@ public partial class Studio : Window
         Surface.PressurePower = Math.Clamp(preferences.PressureCurve, .2, 4);
         Surface.InvertZoom = preferences.InvertZoom;
         Surface.SampleMerged = preferences.SampleMerged;
-        Surface.PixelGrid = preferences.PixelGrid;
         Surface.Secondary = preferences.Background;
         Surface.Size = Math.Clamp(preferences.Size, 1, 600);
         Surface.StrokeOpacity = Math.Clamp(preferences.Opacity, 1, 100) / 100.0;

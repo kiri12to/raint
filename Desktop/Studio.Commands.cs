@@ -105,8 +105,6 @@ public partial class Studio
         view.SubmenuOpened += (_, _) =>
         {
             while (view.Items.Count > fixedViewItems) view.Items.RemoveAt(view.Items.Count - 1);
-            view.Items.Add(Toggle("Pixel grid at high zoom", () => Surface.PixelGrid, () =>
-            { preferences.PixelGrid = Surface.PixelGrid = !Surface.PixelGrid; Surface.InvalidateVisual(); }));
             view.Items.Add(Toggle("Vertical symmetry", () => Surface.Symmetry, () => { Surface.Symmetry = !Surface.Symmetry; Surface.InvalidateVisual(); }));
         };
         var animate = AddMenu("Ani_mation");
@@ -175,9 +173,9 @@ public partial class Studio
         var name = form.Text("Name", $"Untitled {sequence + 1}");
         var presets = form.Choice("Preset", new[] { "Custom", "Illustration · 1920 × 1440", "Square · 2048 × 2048", "Portrait · 2000 × 3000", "Landscape · 3000 × 2000", "A4 at 300 DPI · 2480 × 3508" }, "Illustration · 1920 × 1440");
         if (animation) presets.SelectedIndex = 0;
-        var width = form.Text("Width (px)", animation ? "1280" : "1920");
-        var height = form.Text("Height (px)", animation ? "720" : "1440");
-        var dpi = form.Text("Print resolution (DPI)", "96");
+        var width = form.Numeric("Width (px)", animation ? "1280" : "1920", 1, Document.DimensionLimit);
+        var height = form.Numeric("Height (px)", animation ? "720" : "1440", 1, Document.DimensionLimit);
+        var dpi = form.Numeric("Print resolution (DPI)", "96", 1, 1200);
         presets.SelectionChanged += (_, _) =>
         {
             var sizes = new[] { (1920, 1440), (1920, 1440), (2048, 2048), (2000, 3000), (3000, 2000), (2480, 3508) };
@@ -322,7 +320,7 @@ public partial class Studio
         var form = new Form(this, "Export image");
         var format = form.Choice("Format", new[] { "PNG", "JPEG", "TIFF", "BMP" }, "PNG");
         var paper = form.Check("Include paper", true);
-        var quality = form.Text("JPEG quality", preferences.JpegQuality.ToString());
+        var quality = form.Numeric("JPEG quality", preferences.JpegQuality.ToString(), 10, 100);
         quality.IsEnabled = false;
         format.SelectionChanged += (_, _) => quality.IsEnabled = format.SelectedIndex == 1;
         int index = 0, jpeg = preferences.JpegQuality;
@@ -375,8 +373,8 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var f = new Form(this, resample ? "Resample image" : "Resize canvas");
-        var width = f.Text("Width (px)", Doc.Width.ToString());
-        var height = f.Text("Height (px)", Doc.Height.ToString());
+        var width = f.Numeric("Width (px)", Doc.Width.ToString(), 1, Document.DimensionLimit);
+        var height = f.Numeric("Height (px)", Doc.Height.ToString(), 1, Document.DimensionLimit);
         var anchor = f.Choice("Anchor", new[] { "Center", "Top-left", "Bottom-right" }, "Center");
         anchor.IsEnabled = !resample;
         f.Run(() =>
@@ -421,10 +419,10 @@ public partial class Studio
         var f = new Form(this, "Drawing ruler");
         string[] names = { "Off", "Parallel", "One-point perspective", "Two-point perspective" };
         var mode = f.Choice("Guide", names, names[(int)ruler.Mode]);
-        var angle = f.Text("Angle (degrees)", ruler.Angle.ToString("0.#"));
-        var horizon = f.Text("Horizon (% from top)", (ruler.Horizon * 100).ToString("0.#"));
-        var left = f.Text("Left vanishing point (%)", (ruler.Left * 100).ToString("0.#"));
-        var right = f.Text("Right vanishing point (%)", (ruler.Right * 100).ToString("0.#"));
+        var angle = f.Numeric("Angle (degrees)", ruler.Angle.ToString("0.#"), -180, 180);
+        var horizon = f.Numeric("Horizon (% from top)", (ruler.Horizon * 100).ToString("0.#"), -100, 200);
+        var left = f.Numeric("Left vanishing point (%)", (ruler.Left * 100).ToString("0.#"), -300, 99);
+        var right = f.Numeric("Right vanishing point (%)", (ruler.Right * 100).ToString("0.#"), 1, 400);
         f.Note("Start a stroke in the direction you want. Raint locks it to the nearest guide for the rest of the stroke.");
         mode.SelectionChanged += (_, _) => Refresh();
         Refresh();
@@ -542,7 +540,7 @@ public partial class Studio
     {
         if (!CanCommand() || Doc.Selection == null) { Report("Make a selection first"); return; }
         var form = new Form(this, grow ? "Expand selection" : "Contract selection");
-        var distance = form.Text("Radius (px)", "2");
+        var distance = form.Numeric("Radius (px)", "2", 1, 128);
         form.Run(() => Doc.Selection = Doc.ResizeSelection((grow ? 1 : -1) * Form.Integer(distance, 1, 128)));
         Surface.InvalidateVisual();
     }
@@ -551,7 +549,7 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var form = new Form(this, "Print resolution");
-        var dpi = form.Text("DPI", Doc.Dpi.ToString());
+        var dpi = form.Numeric("DPI", Doc.Dpi.ToString(), 1, 1200);
         form.Note("Changes the printed size. Canvas pixels stay the same.");
         form.Run(() => { int value = Form.Integer(dpi, 1, 1200); ChangeCanvas(d => d.SetDpi(value)); });
     }
@@ -562,9 +560,10 @@ public partial class Studio
     {
         if (!CanCommand() || !Doc.CanPaint) return;
         var f = new Form(this, "Transform pixels");
-        var x = f.Text("Horizontal move (px)", "0"); var y = f.Text("Vertical move (px)", "0");
-        var scale = f.Text("Scale (%)", "100");
-        var angle = f.Text("Rotation (degrees)", "0");
+        var x = f.Numeric("Horizontal move (px)", "0", -Document.DimensionLimit, Document.DimensionLimit);
+        var y = f.Numeric("Vertical move (px)", "0", -Document.DimensionLimit, Document.DimensionLimit);
+        var scale = f.Numeric("Scale (%)", "100", 1, 400);
+        var angle = f.Numeric("Rotation (degrees)", "0", -360, 360);
         var flip = f.Check("Mirror horizontally", false);
         f.Run(() =>
         {
@@ -641,10 +640,10 @@ public partial class Studio
         text.VerticalContentAlignment = VerticalAlignment.Top;
         var families = Fonts.SystemFontFamilies.Select(f => f.Source).Append(original.Font).Distinct().OrderBy(s => s).ToArray();
         var font = f.Choice("Font", families, original.Font);
-        var size = f.Text("Size (px)", original.Size.ToString());
+        var size = f.Numeric("Size (px)", original.Size.ToString(), 4, 600);
         var color = f.Text("ARGB hex", $"#{original.Color:X8}");
-        var x = f.Text("X position (px)", original.X.ToString());
-        var y = f.Text("Y position (px)", original.Y.ToString());
+        var x = f.Numeric("X position (px)", original.X.ToString(), -8192, 16384);
+        var y = f.Numeric("Y position (px)", original.Y.ToString(), -8192, 16384);
         var bold = f.Check("Bold", original.Bold);
         var italic = f.Check("Italic", original.Italic);
         var rtl = f.Check("Right to left", original.RightToLeft);
@@ -707,7 +706,8 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var f = new Form(this, "Brightness and contrast");
-        var b = f.Text("Brightness (−100 to 100)", "0"); var c = f.Text("Contrast (−100 to 100)", "0");
+        var b = f.Numeric("Brightness (−100 to 100)", "0", -100, 100);
+        var c = f.Numeric("Contrast (−100 to 100)", "0", -100, 100);
         f.Run(() =>
         {
             double shift = Form.Integer(b, -100, 100) * 2.55, contrast = (Form.Integer(c, -100, 100) + 100) / 100.0;
@@ -720,7 +720,8 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var f = new Form(this, "Hue and saturation");
-        var hue = f.Text("Hue shift (degrees)", "0"); var sat = f.Text("Saturation (%)", "100");
+        var hue = f.Numeric("Hue shift (degrees)", "0", -360, 360);
+        var sat = f.Numeric("Saturation (%)", "100", 0, 250);
         f.Run(() =>
         {
             double degrees = Form.Number(hue, -360, 360), factor = Form.Number(sat, 0, 250) / 100;
@@ -738,7 +739,7 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var f = new Form(this, "Threshold");
-        var level = f.Text("Level (0–255)", "128");
+        var level = f.Numeric("Level (0–255)", "128", 0, 255);
         f.Run(() =>
         {
             int value = Form.Integer(level, 0, 255);
@@ -750,11 +751,11 @@ public partial class Studio
     {
         if (!CanCommand()) return;
         var form = new Form(this, "Levels");
-        var black = form.Text("Input black", "0");
-        var white = form.Text("Input white", "255");
-        var gamma = form.Text("Midtone gamma", "1");
-        var darkest = form.Text("Output black", "0");
-        var lightest = form.Text("Output white", "255");
+        var black = form.Numeric("Input black", "0", 0, 254);
+        var white = form.Numeric("Input white", "255", 1, 255);
+        var gamma = form.Numeric("Midtone gamma", "1", .1, 10, .05);
+        var darkest = form.Numeric("Output black", "0", 0, 255);
+        var lightest = form.Numeric("Output white", "255", 0, 255);
         form.Run(() =>
         {
             int low = Form.Integer(black, 0, 254), high = Form.Integer(white, 1, 255);
@@ -773,7 +774,7 @@ public partial class Studio
         if (!CanCommand() || !Doc.CanPaint) return;
         if (Doc.EditMask) { Report("Select the layer thumbnail to blur its paint"); return; }
         var form = new Form(this, "Gaussian blur");
-        var radiusField = form.Text("Radius (px)", "8");
+        var radiusField = form.Numeric("Radius (px)", "8", 1, 32);
         int radius = 8;
         if (!form.Run(() => radius = Form.Integer(radiusField, 1, 32))) return;
         var document = Doc;
@@ -804,8 +805,11 @@ public partial class Studio
         var color = Codec.Color(Surface.Color);
         var hsv = ColorWheel.ToHsv(color);
         var mode = f.Choice("Model", new[] { "RGB", "HSV" }, "RGB");
-        var c1 = f.Text("Red / Hue", color.R.ToString()); var c2 = f.Text("Green / Saturation", color.G.ToString()); var c3 = f.Text("Blue / Value", color.B.ToString());
-        var alpha = f.Text("Alpha (%)", Math.Round(color.A * 100 / 255.0).ToString());
+        var c1 = f.Numeric("Red / Hue", color.R.ToString(), () => new NumberDrag.Range(0, mode.SelectedIndex == 0 ? 255 : 360));
+        NumberDrag.Range ChannelRange() => new(0, mode.SelectedIndex == 0 ? 255 : 100);
+        var c2 = f.Numeric("Green / Saturation", color.G.ToString(), ChannelRange);
+        var c3 = f.Numeric("Blue / Value", color.B.ToString(), ChannelRange);
+        var alpha = f.Numeric("Alpha (%)", Math.Round(color.A * 100 / 255.0).ToString(), 0, 100);
         mode.SelectionChanged += (_, _) =>
         {
             c1.Text = mode.SelectedIndex == 0 ? color.R.ToString() : hsv.H.ToString("F1");
@@ -828,18 +832,18 @@ public partial class Studio
         var f = new Form(this, "Brush settings", 455);
         var name = f.Text("Preset name", custom ? preset.Name : preset.Name + " custom");
         var tip = f.Choice("Tip", Enum.GetValues<Tip>().Where(t => t != Tip.Image || preset.TipPixels != null), preset.Tip);
-        var hard = f.Text("Hardness (%)", (preset.Hardness * 100).ToString("0.#"));
-        var flow = f.Text("Flow (%)", (preset.Flow * 100).ToString("0.#"));
-        var spacing = f.Text("Spacing (%)", (preset.Spacing * 100).ToString("0.#"));
-        var aspect = f.Text("Tip roundness (%)", (preset.Aspect * 100).ToString("0.#"));
-        var angle = f.Text("Tip angle (degrees)", preset.Angle.ToString("0.#"));
-        var texture = f.Text("Texture (%)", (preset.Texture * 100).ToString("0.#"));
-        var stabilizer = f.Text("Stabilizer (−1 = global)", preset.Stabilizer.ToString());
-        var taper = f.Text("Start taper (px)", preset.StartTaper.ToString("0.#"));
-        var minimum = f.Text("Minimum pressure size (%)", (preset.MinimumPressureSize * 100).ToString("0.#"));
-        var load = f.Text("Mixer color load (%)", (preset.ColorLoad * 100).ToString("0.#"));
-        var pickup = f.Text("Mixer pickup (%)", (preset.Pickup * 100).ToString("0.#"));
-        var sample = f.Text("Mixer sample radius (%)", (preset.SampleRadius * 100).ToString("0.#"));
+        var hard = f.Numeric("Hardness (%)", (preset.Hardness * 100).ToString("0.#"), 0, 100);
+        var flow = f.Numeric("Flow (%)", (preset.Flow * 100).ToString("0.#"), 1, 100);
+        var spacing = f.Numeric("Spacing (%)", (preset.Spacing * 100).ToString("0.#"), 2, 150);
+        var aspect = f.Numeric("Tip roundness (%)", (preset.Aspect * 100).ToString("0.#"), 5, 100);
+        var angle = f.Numeric("Tip angle (degrees)", preset.Angle.ToString("0.#"), -180, 180);
+        var texture = f.Numeric("Texture (%)", (preset.Texture * 100).ToString("0.#"), 0, 100);
+        var stabilizer = f.Numeric("Stabilizer (−1 = global)", preset.Stabilizer.ToString(), -1, 100);
+        var taper = f.Numeric("Start taper (px)", preset.StartTaper.ToString("0.#"), 0, 300);
+        var minimum = f.Numeric("Minimum pressure size (%)", (preset.MinimumPressureSize * 100).ToString("0.#"), 0, 100);
+        var load = f.Numeric("Mixer color load (%)", (preset.ColorLoad * 100).ToString("0.#"), 0, 100);
+        var pickup = f.Numeric("Mixer pickup (%)", (preset.Pickup * 100).ToString("0.#"), 0, 100);
+        var sample = f.Numeric("Mixer sample radius (%)", (preset.SampleRadius * 100).ToString("0.#"), 0, 100);
         f.Run(() =>
         {
             string label = name.Text.Trim();
@@ -920,13 +924,12 @@ public partial class Studio
         var f = new Form(this, "Preferences", 410);
         var size = f.Check("Pen controls size", preferences.PressureSize);
         var opacity = f.Check("Pen controls opacity", preferences.PressureOpacity);
-        var curve = f.Text("Pressure exponent", preferences.PressureCurve.ToString("0.##"));
+        var curve = f.Numeric("Pressure exponent", preferences.PressureCurve.ToString("0.##"), .2, 4, .02);
         f.Note("Lower exponents make light pen pressure stronger.");
         var zoom = f.Check("Reverse wheel zoom", preferences.InvertZoom);
         var merged = f.Check("Sample all layers", Surface.SampleMerged);
-        var grid = f.Check("Pixel grid at high zoom", preferences.PixelGrid);
-        var minutes = f.Text("Recovery interval (min)", preferences.AutosaveMinutes.ToString());
-        var quality = f.Text("Default JPEG quality", preferences.JpegQuality.ToString());
+        var minutes = f.Numeric("Recovery interval (min)", preferences.AutosaveMinutes.ToString(), 0, 30);
+        var quality = f.Numeric("Default JPEG quality", preferences.JpegQuality.ToString(), 10, 100);
         f.Note("Set the recovery interval to 0 to turn off recovery copies.");
         f.Run(() =>
         {
@@ -935,7 +938,7 @@ public partial class Studio
             CapturePreferences();
             preferences.PressureSize = size.IsChecked == true; preferences.PressureOpacity = opacity.IsChecked == true;
             preferences.PressureCurve = pressure; preferences.InvertZoom = zoom.IsChecked == true;
-            preferences.SampleMerged = merged.IsChecked == true; preferences.PixelGrid = grid.IsChecked == true;
+            preferences.SampleMerged = merged.IsChecked == true;
             preferences.AutosaveMinutes = autosave; preferences.JpegQuality = jpeg;
             ApplyPreferences();
             PersistPreferences();

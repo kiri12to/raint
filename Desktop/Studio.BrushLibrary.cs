@@ -165,14 +165,14 @@ public partial class Studio
         var dialog = new Form(this, "Brush dynamics", 465);
         var family = dialog.Choice("Category", Enum.GetValues<BrushFamily>(), settings.Family);
         var grain = dialog.Choice("Grain", Enum.GetValues<Grain>().Where(g => g != Grain.Custom || settings.GrainPixels != null), settings.Grain);
-        var grainScale = dialog.Text("Grain scale", settings.GrainScale.ToString("0.##"));
-        var texture = dialog.Text("Texture strength (%)", (original.Texture * 100).ToString("0.#"));
-        var scatter = dialog.Text("Scatter (%)", (settings.Scatter * 100).ToString("0.#"));
-        var sizeJitter = dialog.Text("Size jitter (%)", (settings.SizeJitter * 100).ToString("0.#"));
-        var angleJitter = dialog.Text("Angle jitter (degrees)", settings.AngleJitter.ToString("0.#"));
-        var flowJitter = dialog.Text("Flow jitter (%)", (settings.FlowJitter * 100).ToString("0.#"));
-        var pressure = dialog.Text("Pressure to flow (%)", (settings.PressureFlow * 100).ToString("0.#"));
-        var dual = dialog.Text("Secondary mask (%)", (settings.Dual * 100).ToString("0.#"));
+        var grainScale = dialog.Numeric("Grain scale", settings.GrainScale.ToString("0.##"), .45, 32, .1);
+        var texture = dialog.Numeric("Texture strength (%)", (original.Texture * 100).ToString("0.#"), 0, 100);
+        var scatter = dialog.Numeric("Scatter (%)", (settings.Scatter * 100).ToString("0.#"), 0, 100);
+        var sizeJitter = dialog.Numeric("Size jitter (%)", (settings.SizeJitter * 100).ToString("0.#"), 0, 100);
+        var angleJitter = dialog.Numeric("Angle jitter (degrees)", settings.AngleJitter.ToString("0.#"), 0, 180);
+        var flowJitter = dialog.Numeric("Flow jitter (%)", (settings.FlowJitter * 100).ToString("0.#"), 0, 100);
+        var pressure = dialog.Numeric("Pressure to flow (%)", (settings.PressureFlow * 100).ToString("0.#"), 0, 100);
+        var dual = dialog.Numeric("Secondary mask (%)", (settings.Dual * 100).ToString("0.#"), 0, 100);
         var follow = dialog.Check("Follow stroke angle", settings.FollowStroke);
         var wet = dialog.Check("Wet mixing", settings.Wet);
         dialog.Run(() =>

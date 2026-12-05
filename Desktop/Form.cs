@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Globalization;
 
 namespace Raint.Desktop;
 
@@ -50,7 +51,7 @@ internal sealed class Form : Window
         fields.Children.Add(new TextBlock { Text = text, Foreground = Foreground, TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, 8) });
     }
 
-    private void Row(string name, Control field)
+    private Label Row(string name, Control field)
     {
         Decorate(field);
         var grid = new Grid { Margin = new(0, 0, 0, 8) };
@@ -61,12 +62,29 @@ internal sealed class Form : Window
         Grid.SetColumn(field, 1);
         grid.Children.Add(field);
         fields.Children.Add(grid);
+        return label;
     }
 
     public TextBox Text(string name, string value)
     {
         var input = new TextBox { Text = value, MinHeight = 28 };
         Row(name, input);
+        return input;
+    }
+
+    public TextBox Numeric(string name, string value, double min, double max, double step = 1) =>
+        Numeric(name, value, () => new NumberDrag.Range(min, max, step));
+
+    public TextBox Numeric(string name, string value, Func<NumberDrag.Range> range)
+    {
+        var input = new TextBox { Text = value, MinHeight = 28 };
+        var label = Row(name, input);
+        double Read() => double.TryParse(input.Text, out double number) && double.IsFinite(number) ? number : range().Minimum;
+        void Write(double number) => input.Text = number.ToString("0.######", CultureInfo.CurrentCulture);
+        void Edit() { input.Focus(); input.SelectAll(); }
+        bool Start() { Edit(); return true; }
+        NumberDrag.Attach(input, range, Read, Write, Edit, Start);
+        NumberDrag.Attach(label, range, Read, Write, Edit, Start);
         return input;
     }
 

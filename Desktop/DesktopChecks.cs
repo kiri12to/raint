@@ -16,6 +16,101 @@ namespace Raint.Desktop;
 
 internal static class DesktopChecks
 {
+    private static void CheckCanvasTileSeams(Action<bool, string> expect)
+    {
+        const uint blue = 0xff1413ff;
+        var paint = new Document(512, 512, 0xfff1e9e3);
+        paint.FillRegion(blue, null);
+        var view = new CanvasView { Document = paint };
+        view.Measure(new Size(430, 380));
+        view.Arrange(new Rect(0, 0, 430, 380));
+        view.UpdateLayout();
+        view.SetZoom(.64);
+
+        uint[] Render()
+        {
+            view.UpdateLayout();
+            var image = new RenderTargetBitmap(430, 380, 96, 96, PixelFormats.Pbgra32);
+            image.Render(view);
+            return Codec.Decode(image).Pixels;
+        }
+
+        static bool CenterIsUniform(uint[] pixels, uint color)
+        {
+            for (int y = 100; y <= 270; y++)
+            for (int x = 125; x <= 300; x++)
+                if (pixels[y * 430 + x] != color) return false;
+            return true;
+        }
+
+        expect(CenterIsUniform(Render(), blue), "Paint tiles meet without seams at fractional zoom");
+        view.RotateView(17);
+        expect(CenterIsUniform(Render(), blue), "Canvas rotation keeps tile boundaries seamless");
+        view.FlipView();
+        view.Playing = true;
+        expect(CenterIsUniform(Render(), blue), "Animation playback and mirrored views stay seamless");
+        view.Playing = false;
+        paint.FillRegion(0xffa7213e, null);
+        expect(CenterIsUniform(Render(), 0xffa7213e), "New strokes replace the visible tiles without stale seams");
+
+        view.Document = new Document(512, 512, 0);
+        view.SetZoom(.64);
+        view.SetOnions(new[] { new CanvasView.OnionPreview(paint, blue, .45) });
+        var ghost = Render();
+        uint ghostColor = ghost[190 * 430 + 215];
+        expect(ghostColor != 0xffd4d3d8 && CenterIsUniform(ghost, ghostColor), "Translucent onion-skin tiles show no seams");
+        view.Detach();
+    }
+
+    private static void CheckNumericDragAndCanvas(Action<bool, string> expect)
+    {
+        var bounds = new NumberDrag.Range(1, 600);
+        expect(NumberDrag.Adjust(20, 39, bounds, false) == 32 && NumberDrag.Adjust(20, -39, bounds, false) == 8 &&
+            NumberDrag.Adjust(20, 39, bounds, true) == 22 && NumberDrag.Adjust(20, 999, bounds, false) == 600,
+            "Numeric drag moves both ways, supports precision and stays within range");
+
+        var doc = new Document(32, 32, 0);
+        doc.FillRegion(0xffad2349, null);
+        doc.MarkSaved();
+        doc.ClearHistory();
+        expect(doc.BeginOpacityEdit(), "Layer opacity enters a single edit");
+        doc.PreviewOpacity(192);
+        byte first = Pixels.A(doc.Pixel(1, 1, merged: true));
+        doc.PreviewOpacity(96);
+        expect(doc.InEdit && first == 192 && Pixels.A(doc.Pixel(1, 1, merged: true)) == 96 && !doc.CanUndo,
+            "Dragging layer opacity updates the canvas before adding history");
+        doc.CommitOpacityEdit();
+        doc.Undo();
+        expect(doc.Active.Opacity == 255 && !doc.Modified && !doc.CanUndo, "One undo restores the entire opacity drag");
+        doc.Redo();
+        expect(!doc.InEdit && doc.Active.Opacity == 96, "Opacity drag redo restores the final preview value");
+
+        var transparent = new Document(32, 32, 0);
+        var view = new CanvasView { Document = transparent };
+        view.Measure(new Size(160, 160));
+        view.Arrange(new Rect(0, 0, 160, 160));
+        view.UpdateLayout();
+        view.Fit();
+        view.SetZoom(16);
+        uint[] RenderView()
+        {
+            view.UpdateLayout();
+            var rendered = new RenderTargetBitmap(160, 160, 96, 96, PixelFormats.Pbgra32);
+            rendered.Render(view);
+            return Codec.Decode(rendered).Pixels;
+        }
+        var data = RenderView();
+        expect(data[20 * 160 + 20] == 0xffd4d3d8 && data.Distinct().Count() == 1 && transparent.Pixel(1, 1, merged: true) == 0,
+            "High zoom shows a flat canvas background while the artwork remains transparent");
+        view.SetZoom(1);
+        view.Size = 12;
+        view.PreviewBrushSize(true);
+        uint smallBrush = RenderView()[80 * 160 + 93];
+        view.Size = 26;
+        view.PreviewBrushSize(true);
+        expect(smallBrush != RenderView()[80 * 160 + 93], "The live brush-size circle changes diameter without painting");
+    }
+
     private static void CheckReferenceAndLayerOrder(Action<bool, string> expect)
     {
         var bitmap = Codec.Bitmap(120, 60, Enumerable.Repeat(0xffa43652u, 120 * 60).ToArray());
@@ -71,6 +166,8 @@ internal static class DesktopChecks
             RunEffectsChecks(Expect);
             Studio.RunPhoneHandoffChecks(Path.Combine(directory, "phone-handoff"), Expect);
             CheckReferenceAndLayerOrder(Expect);
+            CheckNumericDragAndCanvas(Expect);
+            CheckCanvasTileSeams(Expect);
             var doc = new Document(321, 197, 0);
             doc.MarkSaved();
             doc.BeginEdit();
